@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 
 from sknetwork.clustering import get_modularity, Louvain
-from sknetwork.data import star_wars, karate_club
+from sknetwork.data import star_wars, karate_club, movie_actor
 from sknetwork.data.test_graphs import test_graph
 
 
@@ -40,7 +40,17 @@ class TestClusteringMetrics(unittest.TestCase):
         biadjacency = star_wars()
         labels_row = np.array([0, 0, 1, 1])
         labels_col = np.array([0, 1, 0])
-        self.assertAlmostEqual(get_modularity(biadjacency, labels_row, labels_col), 0.12, 2)
+        self.assertAlmostEqual(get_modularity(biadjacency, labels_row, labels_col), 0.1875)
+        # Barber's modularity, computed from its definition
+        biadjacency = movie_actor()
+        labels_row = np.arange(biadjacency.shape[0]) % 3
+        labels_col = np.arange(biadjacency.shape[1]) % 3
+        matrix = biadjacency.toarray().astype(float)
+        weight = matrix.sum()
+        degrees_row, degrees_col = matrix.sum(axis=1), matrix.sum(axis=0)
+        same_cluster = labels_row[:, np.newaxis] == labels_col[np.newaxis, :]
+        expected = np.sum((matrix - np.outer(degrees_row, degrees_col) / weight) * same_cluster) / weight
+        self.assertAlmostEqual(get_modularity(biadjacency, labels_row, labels_col), expected)
 
         with self.assertRaises(ValueError):
             get_modularity(biadjacency, labels_row)
