@@ -82,10 +82,11 @@ class Closeness(BaseRanking):
         else:
             raise ValueError("Method should be either 'exact' or 'approximate'.")
 
-        distances = np.array([get_distances(adjacency, source=source) for source in sources])
+        # distances from all nodes to the sources (one row per source)
+        distances = np.array([get_distances(adjacency, source=source, transpose=True) for source in sources])
 
-        distances_min = np.min(distances, axis=1)
-        scores = (n - 1) / n / np.mean(distances, axis=1)
+        distances_min = np.min(distances, axis=0)
+        scores = (n - 1) / n / np.mean(distances, axis=0)
         scores[distances_min < 0] = 0
         self.scores_ = scores
 
