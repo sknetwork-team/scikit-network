@@ -29,7 +29,7 @@ def top_k(scores: np.ndarray, k: int = 1, sort: bool = True):
         if sort:
             index = np.argsort(-scores)
         else:
-            index = np.arange(scores)
+            index = np.arange(len(scores))
     else:
         index = np.argpartition(-scores, k)[:k]
         if sort:
