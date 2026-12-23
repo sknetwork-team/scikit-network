@@ -66,7 +66,10 @@ class NNLinker(BaseLinker):
         else:
             index_col = np.arange(n)
             n_col = n
-        n_neighbors = check_n_neighbors(self.n_neighbors, n_col)
+        if self.n_neighbors is None:
+            n_neighbors = n_col
+        else:
+            n_neighbors = check_n_neighbors(self.n_neighbors, n_col)
         embedding_col = embedding[index_col]
 
         row = []
@@ -78,9 +81,12 @@ class NNLinker(BaseLinker):
             if sparse.issparse(vector):
                 vector = vector.toarray().ravel()
             similarities = embedding_col.dot(vector)
-            nn = np.argpartition(-similarities, n_neighbors)[:n_neighbors]
-            mask_nn = np.zeros(n_col, dtype=bool)
-            mask_nn[nn] = 1
+            if n_neighbors < n_col:
+                nn = np.argpartition(-similarities, n_neighbors)[:n_neighbors]
+                mask_nn = np.zeros(n_col, dtype=bool)
+                mask_nn[nn] = 1
+            else:
+                mask_nn = np.ones(n_col, dtype=bool)
             mask_nn[similarities < self.threshold] = 0
             nn = np.flatnonzero(mask_nn)
 
