@@ -9,8 +9,8 @@ import pickle
 import shutil
 import tarfile
 from os import environ, makedirs, remove, listdir
-from os.path import abspath, commonprefix, exists, expanduser, isfile, join
-from pathlib import Path
+from os.path import exists, expanduser, isfile, join
+from pathlib import Path, PureWindowsPath
 from typing import Optional, Union
 from urllib.error import HTTPError, URLError
 from urllib.request import urlretrieve
@@ -28,10 +28,29 @@ NETSET_URL = 'https://netset.telecom-paris.fr'
 
 def is_within_directory(directory, target):
     """Utility function."""
-    abs_directory = abspath(directory)
-    abs_target = abspath(target)
-    prefix = commonprefix([abs_directory, abs_target])
-    return prefix == abs_directory
+    resolved_directory = Path(directory).resolve()
+    resolved_target = Path(target).resolve()
+    return resolved_target.is_relative_to(resolved_directory)
+
+
+_INVALID_NAME_CHARS = ('/', '\\', '\x00', '?', '#', '%', ':')
+
+
+def _validate_netset_name(name: str) -> str:
+    """Validate that a NetSet dataset name is a single safe path component."""
+    if not isinstance(name, str):
+        raise ValueError(f"Invalid dataset name: {name!r}.")
+    normalized = name.lower()
+    if (not normalized
+            or normalized != normalized.strip()
+            or normalized in ('.', '..')
+            or normalized.endswith('.')
+            or any(c in normalized for c in _INVALID_NAME_CHARS)
+            or Path(normalized).is_absolute()
+            or bool(Path(normalized).drive)
+            or bool(PureWindowsPath(normalized).drive)):
+        raise ValueError(f"Invalid dataset name: {name!r}.")
+    return normalized
 
 
 def safe_extract(tar, path=".", members=None, *, numeric_owner=False):
@@ -104,6 +123,12 @@ def load_netset(name: Optional[str] = None, data_home: Optional[Union[str, Path]
     -------
     dataset : :class:`Dataset`
         Returned dataset.
+
+    Raises
+    ------
+    ValueError
+        If ``name`` is invalid (e.g., contains path separators or traversal
+        sequences) or does not match an available NetSet dataset.
     """
     dataset = Dataset()
     dataset_folder = NETSET_URL + '/datasets/'
@@ -115,8 +140,7 @@ def load_netset(name: Optional[str] = None, data_home: Optional[Union[str, Path]
         print("Please specify the dataset (e.g., 'wikivitals').\n" +
               f"Complete list available here: <{dataset_folder}>.")
         return None
-    else:
-        name = name.lower()
+    name = _validate_netset_name(name)
     data_home = get_data_home(data_home)
     data_netset = data_home / 'netset'
     if not data_netset.exists():
@@ -125,22 +149,35 @@ def load_netset(name: Optional[str] = None, data_home: Optional[Union[str, Path]
 
     # remove previous dataset if not in the netset folder
     direct_path = data_home / name
-    if direct_path.exists():
+    if (direct_path.exists()
+            and not direct_path.is_symlink()
+            and direct_path.is_dir()
+            and direct_path.resolve() != data_home.resolve()
+            and direct_path.resolve() != data_netset.resolve()
+            and is_within_directory(data_home, direct_path)):
         shutil.rmtree(direct_path)
 
     data_path = data_netset / name
+    if (data_path.is_symlink()
+            or not is_within_directory(data_netset, data_path)
+            or data_path.resolve() == data_netset.resolve()):
+        raise ValueError(f"Invalid dataset name: {name!r}.")
     if not data_path.exists():
         name_npz = name + '_npz.tar.gz'
+        archive_path = data_netset / name_npz
+        if (archive_path.is_symlink()
+                or not is_within_directory(data_netset, archive_path)):
+            raise ValueError(f"Invalid dataset name: {name!r}.")
         try:
             logger.print_log('Downloading', name, 'from NetSet...')
-            urlretrieve(folder_npz + name_npz, data_netset / name_npz)
+            urlretrieve(folder_npz + name_npz, archive_path)
         except HTTPError:
             raise ValueError('Invalid dataset: ' + name + '.'
                              + "\nAvailable datasets include 'openflights' and 'wikivitals'."
                              + f"\nSee <{NETSET_URL}>")
         except ConnectionResetError:  # pragma: no cover
             raise RuntimeError("Could not reach Netset.")
-        with tarfile.open(data_netset / name_npz, 'r:gz') as tar_ref:
+        with tarfile.open(archive_path, 'r:gz') as tar_ref:
             logger.print_log('Unpacking archive...')
             safe_extract(tar_ref, data_path)
 
