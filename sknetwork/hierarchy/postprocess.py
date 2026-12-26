@@ -206,11 +206,15 @@ def aggregate_dendrogram(dendrogram: np.ndarray, n_clusters: int = 2, return_cou
             new_dendrogram[i, j] = new_index[new_dendrogram[i, j]]
 
     if return_counts:
-        leaves = node_indices[:n_clusters].astype(int)
-        leaves_indices = leaves - n_nodes
-        counts = dendrogram[leaves_indices, 3]
+        if n_clusters == 1:
+            # The root is the only leaf and no merge rows remain.
+            return new_dendrogram, np.array([n_nodes])
 
-        return new_dendrogram, counts.astype(int)
+        leaves = node_indices[:n_clusters].astype(int)
+        counts = np.ones(n_clusters, dtype=int)
+        merged = leaves >= n_nodes
+        counts[merged] = dendrogram[leaves[merged] - n_nodes, 3]
+        return new_dendrogram, counts
     else:
         return new_dendrogram
 
@@ -278,8 +282,9 @@ def get_dendrogram(tree, dendrogram=None, index=None, depth=0, size=None, copy_t
                 dendrogram.append([i, j, float(-depth), s])
                 index += 1
                 while len(tree):
-                    s += 1
-                    dendrogram.append([index, tree.pop()[0], float(-depth), s])
+                    node = tree.pop()[0]
+                    s += size[node]
+                    dendrogram.append([index, node, float(-depth), s])
                     index += 1
                 size[index] = s
                 tree.append(index)
