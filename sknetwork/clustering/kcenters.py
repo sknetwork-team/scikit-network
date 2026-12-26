@@ -33,11 +33,15 @@ class KCenters(BaseClustering):
         The run that produce the best modularity is chosen as the final result.
     max_iter : int, default 20
         Maximum number of iterations of the k-centers algorithm for a single run.
+        Each iteration assigns nodes and then updates the centers. If a cluster has no eligible center,
+        refinement stops with the current assignment and centers.
 
     Attributes
     ----------
     labels_ : np.ndarray, shape (n_nodes,)
         Label of each node.
+    centers_ : np.ndarray, shape (n_clusters,)
+        Center node for each cluster slot. Empty clusters are not reseeded.
     probs_ : sparse.csr_matrix, shape (n_nodes, n_labels)
         Probability distribution over labels.
     aggregate_ : sparse.csr_matrix
@@ -210,13 +214,19 @@ class KCenters(BaseClustering):
                 prev_centers = centers.copy()
                 new_centers = []
 
-                for label in np.unique(labels):
+                for label in range(self.n_clusters):
                     mask_cluster = labels == label
                     mask_cluster &= mask
+                    if not mask_cluster.any():
+                        break
                     scores = pagerank.fit_predict(adjacency, weights=mask_cluster)
                     scores[~mask_cluster] = 0
                     new_centers.append(nodes[np.argmax(scores)])
 
+                # Keep the full center array if any cluster cannot supply a new center.
+                if len(new_centers) != self.n_clusters:
+                    break
+                centers = np.array(new_centers)
                 n_iter += 1
 
             # Store results
