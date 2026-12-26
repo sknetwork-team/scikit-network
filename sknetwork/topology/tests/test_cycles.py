@@ -63,3 +63,17 @@ class TestCycle(unittest.TestCase):
         self.assertFalse(is_connected(disconnected_cycles))
         acyclic_graph = break_cycles(disconnected_cycles, root=[0, 2], directed=True)
         self.assertTrue(is_acyclic(acyclic_graph))
+
+    def test_break_cycles_weights(self):
+        weights = np.array([0.5, 2.7, 0.3, 0.2])
+        # cycle 0 -> 1 -> 2 -> 0 and self-loop on node 1
+        adjacency = sparse.csr_matrix((weights, ([0, 1, 2, 1], [1, 2, 0, 1])), shape=(3, 3))
+        acyclic_graph = break_cycles(adjacency, root=0, directed=True)
+        self.assertTrue(is_acyclic(acyclic_graph))
+        np.testing.assert_array_equal(acyclic_graph.toarray(), [[0, 0.5, 0], [0, 0, 2.7], [0, 0, 0]])
+
+        undirected_graph = 0.5 * house(metadata=False)
+        acyclic_graph = break_cycles(undirected_graph, root=0, directed=False)
+        self.assertTrue(is_acyclic(acyclic_graph))
+        self.assertEqual(set(acyclic_graph.data), {0.5})
+        self.assertEqual(acyclic_graph.nnz, 8)
