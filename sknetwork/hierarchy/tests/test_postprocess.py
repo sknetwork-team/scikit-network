@@ -8,6 +8,8 @@ Created on March 2019
 
 import unittest
 
+import numpy as np
+
 from sknetwork.data import karate_club
 from sknetwork.hierarchy import Paris, cut_straight, cut_balanced, aggregate_dendrogram
 
@@ -46,6 +48,16 @@ class TestCuts(unittest.TestCase):
         self.assertEqual(len(set(labels)), 21)
         labels = cut_balanced(self.dendrogram, max_cluster_size=10)
         self.assertEqual(len(set(labels)), 5)
+
+    def test_aggregation_counts(self):
+        dendrogram = np.array([[0, 1, 1., 2], [2, 3, 2., 3]])
+        for n_clusters, expected in [(1, [3]), (2, [1, 2]), (3, [1, 1, 1])]:
+            with self.subTest(n_clusters=n_clusters):
+                aggregated, counts = aggregate_dendrogram(
+                    dendrogram, n_clusters, return_counts=True
+                )
+                np.testing.assert_array_equal(counts, expected)
+                self.assertEqual(len(aggregated), n_clusters - 1)
 
     def test_aggregation(self):
         aggregated = aggregate_dendrogram(self.dendrogram, n_clusters=3)
