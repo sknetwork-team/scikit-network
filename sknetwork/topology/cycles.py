@@ -191,7 +191,9 @@ def break_cycles(adjacency: sparse.csr_matrix, root: Union[int, List[int]],
         directed = not is_symmetric(adjacency)
 
     # break self-loops
-    adjacency = (adjacency - sparse.diags(adjacency.diagonal().astype(int), format='csr')).astype(int)
+    if adjacency.dtype == bool:
+        adjacency = adjacency.astype(int)
+    adjacency = adjacency - sparse.diags(adjacency.diagonal(), format='csr', dtype=adjacency.dtype)
 
     if directed:
         # break cycles from the cycle node closest to the root
