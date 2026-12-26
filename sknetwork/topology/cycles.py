@@ -134,7 +134,8 @@ def get_cycles(adjacency: sparse.csr_matrix, directed: Optional[bool] = None) ->
         candidate = np.roll(cycle, -cycle.index(min(cycle)))
         current_cycle = tuple(candidate)
         if not directed:
-            current_cycle = tuple(np.sort(candidate))
+            # the same cycle can be found in both directions
+            current_cycle = min(current_cycle, current_cycle[:1] + current_cycle[:0:-1])
         if current_cycle not in visited_cycles:
             unique_cycles.append(list(candidate))
         visited_cycles.add(current_cycle)

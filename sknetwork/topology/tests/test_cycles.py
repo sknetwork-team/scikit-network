@@ -47,6 +47,14 @@ class TestCycle(unittest.TestCase):
         node_cycles = get_cycles(disconnected_cycles, directed=True)
         self.assertEqual(sorted(node_cycles[0]), [1, 2, 3])
 
+    def test_get_cycles_same_nodes(self):
+        # 4 triangles and 3 cycles on all 4 nodes
+        complete_graph = sparse.csr_matrix(np.ones((4, 4)) - np.eye(4))
+        node_cycles = get_cycles(complete_graph, directed=False)
+        self.assertEqual(sorted(len(cycle) for cycle in node_cycles), [3, 3, 3, 3, 4, 4, 4])
+        edge_sets = {frozenset(frozenset(edge) for edge in zip(cycle, cycle[1:] + cycle[:1])) for cycle in node_cycles}
+        self.assertEqual(len(edge_sets), 7)
+
     def test_break_cycles(self):
         cycle_adjacency = cyclic_digraph(4)
         acyclic_graph = break_cycles(cycle_adjacency, root=0, directed=True)
