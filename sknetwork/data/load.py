@@ -6,11 +6,12 @@ Created in November 2019
 """
 
 import pickle
+import re
 import shutil
 import tarfile
 from os import environ, makedirs, remove, listdir
 from os.path import exists, expanduser, isfile, join
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from typing import Optional, Union
 from urllib.error import HTTPError, URLError
 from urllib.request import urlretrieve
@@ -33,7 +34,12 @@ def is_within_directory(directory, target):
     return resolved_target.is_relative_to(resolved_directory)
 
 
-_INVALID_NAME_CHARS = ('/', '\\', '\x00', '?', '#', '%', ':')
+_VALID_NETSET_NAME_RE = re.compile(r"[a-z0-9][a-z0-9_.+-]*\Z")
+_WINDOWS_RESERVED_NAMES = frozenset(
+    {"con", "prn", "aux", "nul"}
+    | {f"com{i}" for i in range(1, 10)}
+    | {f"lpt{i}" for i in range(1, 10)}
+)
 
 
 def _validate_netset_name(name: str) -> str:
@@ -41,14 +47,12 @@ def _validate_netset_name(name: str) -> str:
     if not isinstance(name, str):
         raise ValueError(f"Invalid dataset name: {name!r}.")
     normalized = name.lower()
+    stem = normalized.split(".", 1)[0]
     if (not normalized
-            or normalized != normalized.strip()
-            or normalized in ('.', '..')
-            or normalized.endswith('.')
-            or any(c in normalized for c in _INVALID_NAME_CHARS)
-            or Path(normalized).is_absolute()
-            or bool(Path(normalized).drive)
-            or bool(PureWindowsPath(normalized).drive)):
+            or ".." in normalized
+            or normalized.endswith(".")
+            or _VALID_NETSET_NAME_RE.fullmatch(normalized) is None
+            or stem in _WINDOWS_RESERVED_NAMES):
         raise ValueError(f"Invalid dataset name: {name!r}.")
     return normalized
 

@@ -99,9 +99,23 @@ class TestLoader(unittest.TestCase):
                 'foo ',
                 ' foo',
                 'foo.',
+                'a..b',
+                'foo\nbar',
+                'foo\rbar',
+                'foo\tbar',
+                'foo bar',
+                'foo&bar',
+                'con',
+                'NUL',
+                'com1.txt',
                 'C:victim',
                 123,
             ]
+            # Real NetSet names including hyphens, underscores, dots, and '+' stay accepted.
+            for good_name in ('wikivitals', 'wikivitals+', 'fr-assembly', 'my_set.v1'):
+                with self.subTest(valid_name=good_name):
+                    from sknetwork.data.load import _validate_netset_name
+                    self.assertEqual(_validate_netset_name(good_name), good_name)
             for bad_name in bad_names:
                 with self.subTest(name=bad_name):
                     with self.assertRaises(ValueError):
