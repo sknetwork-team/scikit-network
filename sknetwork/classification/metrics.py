@@ -178,6 +178,8 @@ def get_average_f1_score(labels_true: np.ndarray, labels_pred: np.ndarray, avera
         Predicted labels
     average : str
         Averaging method. Can be either ``'macro'`` (default), ``'micro'`` or ``'weighted'``.
+        The macro average gives equal weight to each label seen in either
+        the true or predicted labels of samples where both are non-negative.
         The weighted average uses true-label frequencies among samples with both
         non-negative true and predicted labels.
 
@@ -198,10 +200,12 @@ def get_average_f1_score(labels_true: np.ndarray, labels_pred: np.ndarray, avera
         return get_accuracy_score(labels_true, labels_pred)
     else:
         f1_scores = get_f1_scores(labels_true, labels_pred)
+        mask = (labels_true >= 0) & (labels_pred >= 0)
         if average == 'macro':
-            return np.mean(f1_scores)
+            labels = np.union1d(labels_true[mask], labels_pred[mask])
+            # Mixed signed and unsigned labels can promote to floats.
+            return np.mean(f1_scores[labels.astype(np.intp, copy=False)])
         elif average == 'weighted':
-            mask = (labels_true >= 0) & (labels_pred >= 0)
             labels_unique, counts = np.unique(labels_true[mask], return_counts=True)
             return np.sum(f1_scores[labels_unique] * counts) / np.sum(counts)
         else:
