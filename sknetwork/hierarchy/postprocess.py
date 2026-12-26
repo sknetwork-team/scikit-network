@@ -282,8 +282,9 @@ def get_dendrogram(tree, dendrogram=None, index=None, depth=0, size=None, copy_t
                 dendrogram.append([i, j, float(-depth), s])
                 index += 1
                 while len(tree):
-                    s += 1
-                    dendrogram.append([index, tree.pop()[0], float(-depth), s])
+                    node = tree.pop()[0]
+                    s += size[node]
+                    dendrogram.append([index, node, float(-depth), s])
                     index += 1
                 size[index] = s
                 tree.append(index)
