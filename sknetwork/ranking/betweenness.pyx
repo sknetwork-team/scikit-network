@@ -17,6 +17,12 @@ from libcpp.queue cimport queue
 class Betweenness(BaseRanking):
     """ Betweenness centrality, based on Brandes' algorithm.
 
+    Parameters
+    ----------
+    normalized : bool
+        If ``True``, divide the scores by the number of pairs of other nodes, :math:`(n - 1)(n - 2) / 2`
+        for a graph of :math:`n` nodes (default = ``False``).
+
     Attributes
     ----------
     scores_ : np.ndarray
@@ -48,11 +54,11 @@ class Betweenness(BaseRanking):
 
         cdef int source
         cdef vector[ vector[int] ] preds
-        cdef vector[int] sigma
+        cdef vector[double] sigma
         cdef vector[int] dists
         cdef int i
         cdef int j
-        cdef vector[float] delta
+        cdef vector[double] delta
 
         cdef int n = adjacency.shape[0]
         self.scores_ = np.zeros(n)
@@ -93,5 +99,7 @@ class Betweenness(BaseRanking):
 
         # Undirected graph, divide all values by two
         self.scores_ = 1 / 2 * self.scores_
+        if self.normalized_ and n > 2:
+            self.scores_ *= 2 / (n - 1) / (n - 2)
 
         return self
